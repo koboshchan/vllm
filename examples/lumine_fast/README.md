@@ -76,5 +76,14 @@ PYTHONPATH=examples/lumine_fast:$PYTHONPATH python -m unittest discover \
 ```
 
 CPU processor parity is exact on all 64 pinned prompts, including expanded prompt
-IDs, shapes and metadata. GPU benchmark results are recorded separately, not
-implied by CPU parity. This is experimental and not enabled by default.
+IDs, shapes and metadata. Seven processor/cache/backend boundary unit tests and
+four inherited HTTP/session tests pass. Compile and Ruff checks pass. Pre-commit
+passes except the unrelated whole-tree dead-code hook, which cannot resolve all
+references in this sparse checkout and was explicitly skipped after its failure.
+
+GPU validation is blocked. Both approved Colab L4 allocation requests returned
+service unavailable before assigning a runtime. Spend was 0 CU. Therefore no GPU
+speedup, CUDA pixel tolerance or 64-prompt generated-output agreement is claimed.
+The benchmark harness includes cold fills and real sequential newest-frame and
+thumbnail misses. Run it under a fresh, explicitly approved GPU budget before
+using this experimental path. It is not enabled by default.

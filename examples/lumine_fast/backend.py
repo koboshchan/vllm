@@ -22,7 +22,7 @@ from vision_cache import VisionCache
 class FastBackend:
     """One immutable checkpoint and a bounded, serialized feature cache."""
 
-    def __init__(self, checkpoint, *, eager=False):
+    def __init__(self, checkpoint, *, eager=False, timing=False):
         from vllm import LLM
 
         self.processor, self.config = load_checkpoint_processor(checkpoint)
@@ -60,7 +60,8 @@ class FastBackend:
             },
             generation_config="vllm",
             seed=42,
-            enable_mm_processor_stats=True,
+            enable_mm_processor_stats=timing,
+            disable_log_stats=not timing,
         )
         self.builder = PromptBuilder(self.processor, self.config, None, fast=True)
         self.last_output = None

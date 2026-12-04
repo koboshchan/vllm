@@ -6,7 +6,7 @@ import sys
 import threading
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from backend import FastBackend
 
@@ -43,6 +43,21 @@ class BackendTests(unittest.TestCase):
         )
         self.vllm.start()
         self.addCleanup(self.vllm.stop)
+
+    def test_metrics_are_opt_in(self):
+        for timing in (False, True):
+            llm = Mock()
+            with (
+                patch.dict(sys.modules, {"vllm": SimpleNamespace(LLM=llm)}),
+                patch("backend.load_checkpoint_processor", return_value=(Mock(), {})),
+                patch("backend.AutoModelForImageTextToText") as model,
+                patch("backend.FastImageProcessor"),
+                patch("backend.PromptBuilder"),
+            ):
+                model.from_pretrained.return_value = Mock()
+                FastBackend("/trusted/checkpoint", timing=timing)
+            self.assertIs(llm.call_args.kwargs["disable_log_stats"], not timing)
+            self.assertIs(llm.call_args.kwargs["enable_mm_processor_stats"], timing)
 
     def test_valid_output(self):
         text, prompt, output = self.backend.complete({}, 192)

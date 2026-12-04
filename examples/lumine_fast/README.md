@@ -1,0 +1,80 @@
+# Lumine fast image path
+
+Experimental opt-in single-GPU adapter for the Nov17 LFM3-VL action15 checkpoint.
+No vLLM core files are changed. Uses the public `image_embeds` interface and the
+existing authenticated Lumine session API. Never executes inputs itself.
+
+## Setup
+
+Use a dedicated environment with vLLM 0.34.0, transformers 5.22.1 and compatible
+torch/torchvision. The fork's current upstream HEAD is not required to rebuild
+CUDA extensions. Clone [Lumine](https://github.com/koboshchan/Lumine) at
+[commit 8dbe06954fb8534939dd7d523f9b2e326cfa9ff2](https://github.com/koboshchan/Lumine/commit/8dbe06954fb8534939dd7d523f9b2e326cfa9ff2)
+(branch `fast-gpu-image-processor`) for the validated prompt builder,
+decoder bounds, action parser and authenticated session adapter.
+
+```sh
+export PYTHONPATH=/path/to/Lumine/training/lfm3:/path/to/Lumine
+export LUMINE_SERVE_KEY="$(openssl rand -hex 32)"
+python examples/lumine_fast/server.py --checkpoint /trusted/local/checkpoint
+```
+
+Runs on loopback and a random port unless `--port` is supplied. Use an SSH tunnel,
+not a public listener. The checkpoint's custom HF Python code is trusted code.
+Neither raw client embeddings nor remote media URLs are accepted by this adapter.
+
+## API
+
+The existing `/v1/session/step` API accepts a new 640x360 RGB PNG data URL plus
+acknowledgement of the previous action. Authenticate every request with
+`Authorization: Bearer $LUMINE_SERVE_KEY`. Send this JSON schema:
+
+```json
+{
+  "session_id": "0123456789abcdef0123456789abcdef",
+  "request_id": "1123456789abcdef0123456789abcdef",
+  "frame": "data:image/png;base64,...",
+  "last_executed_action": null,
+  "executed_action_id": null
+}
+```
+
+On later steps, echo the actual executed action and returned action ID, not the
+proposed action if execution failed. The server retains acknowledged action
+history. The response contains `action`, `action_id`, `session_id`, and
+`protocol`. Reset with `POST /v1/session/reset` and `{"session_id": "..."}`.
+The adapter preserves strict action validation, bounded request decoding,
+serialized admission, duplicate request rejection and session expiry from Lumine.
+A failed inference never acknowledges an action.
+
+## Cache and compatibility
+
+Batched uint8 CUDA bicubic antialias replaces HF's CPU pixel path. Smart resize,
+normalization, patch order, temporal duplication and image grids follow the exact
+checkpoint processor. CUDA and CPU integer interpolation may differ slightly.
+There is no thumbnail generation, tiling, pixel attention mask or spatial shape
+output in this checkpoint.
+
+The 128 MiB LRU keys decoded RGB SHA256 plus resolution, within one immutable
+checkpoint/processor instance. Each new frame and each new thumbnail resolution
+is a real encoder miss. Eviction causes recomputation, not identity substitution.
+Frame IDs supplied by a caller are never trusted as cache identities. Decoded
+frames and prompt identity caches are also bounded. Single trusted principal
+only, not a multi-tenant service. Restart for model/config changes.
+
+Features are produced by an independent HF BF16 vision tower/projector, then
+copied through CPU for the public vLLM multiprocess API. This duplicates the vision
+weights and includes real transfer/assembly overhead. It is deliberately simpler
+than patching worker internals. The worker-native encoder remains loaded but is
+bypassed for precomputed features. Prefix and native processor caches stay off.
+
+## Validation
+
+```sh
+PYTHONPATH=examples/lumine_fast:$PYTHONPATH python -m unittest discover \
+  -s examples/lumine_fast -p 'test_*.py'
+```
+
+CPU processor parity is exact on all 64 pinned prompts, including expanded prompt
+IDs, shapes and metadata. GPU benchmark results are recorded separately, not
+implied by CPU parity. This is experimental and not enabled by default.

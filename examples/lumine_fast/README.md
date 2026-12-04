@@ -81,9 +81,50 @@ four inherited HTTP/session tests pass. Compile and Ruff checks pass. Pre-commit
 passes except the unrelated whole-tree dead-code hook, which cannot resolve all
 references in this sparse checkout and was explicitly skipped after its failure.
 
-GPU validation is blocked. Both approved Colab L4 allocation requests returned
-service unavailable before assigning a runtime. Spend was 0 CU. Therefore no GPU
-speedup, CUDA pixel tolerance or 64-prompt generated-output agreement is claimed.
-The benchmark harness includes cold fills and real sequential newest-frame and
-thumbnail misses. Run it under a fresh, explicitly approved GPU budget before
-using this experimental path. It is not enabled by default.
+The same L4 completed fresh HF64, native vLLM64, custom64 and chronological
+cache64 comparisons. The custom path matched native vLLM on all 64 pinned and
+all 64 sequential prompts. Both pinned vLLM paths matched HF on 62/64 prompts
+after terminal EOS removal. This measures agreement, not task accuracy.
+
+Median milliseconds include prompt preparation and frontend-visible first token.
+HF first-token/decode measurements include synchronization instrumentation;
+HF total latency uses the paired uninstrumented generation. Input sample lookup
+is included by HF but excluded from the prepared-sample vLLM prompt timer.
+These are local inference measurements, not network or application latency.
+
+| Workload | First token ms | Decode tokens/s | Total ms |
+| --- | --- | --- | --- |
+| HF pinned64 | 806.0 | 26.7 | 1547.4 |
+| Native vLLM pinned cold64 | 707.4 | 67.8 | 1020.7 |
+| Custom pinned cold64 | 668.7 | 67.7 | 975.5 |
+| Native vLLM sequential warm63 | 335.2 | 68.3 | 640.9 |
+| Custom sequential warm63 | 248.3 | 68.3 | 556.5 |
+
+The sequential workload is different from the pinned selection and must not be
+compared directly to pinned HF. Its first cold step had zero hits and five real
+misses, with custom first token 228.2 ms and total 590.5 ms versus native 268.8 ms
+and 630.9 ms. The complete replay had 597 hits and 71 misses. Every subsequent
+step had at least one real miss; peak feature cache use was 62,088,872 bytes.
+Pinned custom features were recomputed on every prompt, without cache reuse.
+
+CUDA pixel differences versus the HF CPU processor had maximum absolute error
+0.0862745 and mean absolute error 0.000302236. Metadata, grids, shapes and expanded
+prompt IDs matched exactly. GPU pixels are not bit-identical. Custom decode is
+not faster than native vLLM; its gain comes from preparation and vision reuse.
+The adapter remains experimental and disabled by default.
+
+The successful run consumed 0.68 visible CU, with a conservative wall-time upper
+bound of 0.746 CU. All prior loop attempts failed before allocation. Fresh global
+inventory confirmed zero sessions, zero assignments, zero usage rate, no local
+8080 listener and no remaining controller or watchdog.
+
+The benchmark source and aggregate audit are in `benchmark/`. Source paths use
+a disposable Colab `/content` layout. Provide the pinned Lumine checkout at
+`/content/Lumine`, this adapter at `/content/fork/lumine_fast`, and copy the
+benchmark files to `/content`. With a private read-only HF token in
+`/content/hf-token.txt`, run `prepare_eval.py`, `hf_eval.py`, then `bench.py`.
+The HF stage creates the current-run `/content/baseline.json`; never reuse a
+historical baseline. The preparation stage verifies checkpoint and dataset
+hashes. Checkpoint custom Python is trusted executable code. The scripts do not
+allocate or tear down a runtime; an external budget watchdog and verified
+teardown are required. They do not train, write to HF, or execute game inputs.

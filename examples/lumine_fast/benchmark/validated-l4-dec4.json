@@ -1,0 +1,59 @@
+{
+  "status": "PASS",
+  "table": [
+    {
+      "path": "HF pinned64",
+      "n": 64,
+      "ttft_ms": 805.9674730000381,
+      "decode_tps": 26.73238675485473,
+      "e2e_ms": 1547.351131499994,
+      "agreement_hf": "64/64"
+    },
+    {
+      "path": "plain vLLM pinned cold64",
+      "n": 64,
+      "ttft_ms": 707.4008820000017,
+      "decode_tps": 67.79501043424298,
+      "e2e_ms": 1020.7142604999717,
+      "agreement_hf": "62/64"
+    },
+    {
+      "path": "custom pinned cold64",
+      "n": 64,
+      "ttft_ms": 668.6934014998656,
+      "decode_tps": 67.70297842358487,
+      "e2e_ms": 975.4504749998887,
+      "agreement_hf": "62/64"
+    },
+    {
+      "path": "plain vLLM sequential warm63",
+      "n": 63,
+      "ttft_ms": 335.2160719998665,
+      "decode_tps": 68.32905424909576,
+      "e2e_ms": 640.9481700000015,
+      "agreement_hf": "not measured"
+    },
+    {
+      "path": "custom sequential warm63",
+      "n": 63,
+      "ttft_ms": 248.32557999980054,
+      "decode_tps": 68.32683723521731,
+      "e2e_ms": 556.4815879999969,
+      "agreement_hf": "not measured"
+    }
+  ],
+  "agreements_hf": [
+    62,
+    62
+  ],
+  "pinned_custom_native": 64,
+  "sequential_custom_native": 64,
+  "cache_hits": 597,
+  "cache_misses": 71,
+  "gpu_pixel_max_abs": 0.08627450466156006,
+  "gpu_pixel_mean_abs": 0.0003022364265774513,
+  "controller_watchdog_absent": true,
+  "teardown": "Fresh global sessions0, assignments0, rate0, no8080, controller and watchdog absent",
+  "cu_visible": 0.68,
+  "cu_wall_upper": 0.7459357378184795
+}
